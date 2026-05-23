@@ -1,40 +1,24 @@
-/**
- * 🔥 RSS FEED PROXY (Vercel function)
- * 
- * Purpose: AWS app cannot directly fetch Cloudflare-protected sites
- * (like Hellenic Shipping) because AWS datacenter IPs are blocked.
- * 
- * Solution: Run this proxy on Vercel (which has trusted IPs).
- * AWS app calls this proxy, which fetches the actual RSS feed.
- * 
- * Usage from AWS:
- *   const res = await fetch('https://YOUR-VERCEL.vercel.app/api/feed-proxy?url=https://www.hellenicshippingnews.com/category/dry-bulk-market/feed/');
- *   const { xml } = await res.json();
- * 
- * Security:
- * - Allowlist of domains (only allow specific RSS feeds, not arbitrary URLs)
- * - Optional API key check (if you set PROXY_SECRET env var)
- */
-
 import { NextRequest } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-// 🔥 ALLOWLIST — only these domains can be proxied
 const ALLOWED_HOSTS = [
   "www.hellenicshippingnews.com",
   "hellenicshippingnews.com",
   "www.world-grain.com",
   "world-grain.com",
+  "www.energyconnects.com",
+  "energyconnects.com",
+  "shipandbunker.com",
+  "www.shipandbunker.com",
 ];
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const targetUrl = searchParams.get("url");
 
-  // 🔥 Optional API key check
   const requiredKey = process.env.PROXY_SECRET;
   if (requiredKey) {
     const providedKey = request.headers.get("x-proxy-key") || searchParams.get("key");
@@ -53,7 +37,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // 🔥 Validate protocol
   if (!/^https?:\/\//i.test(targetUrl)) {
     return Response.json(
       { error: "Only http(s) URLs are allowed" },
@@ -61,7 +44,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // 🔥 Validate host
   let parsedUrl: URL;
   try {
     parsedUrl = new URL(targetUrl);
@@ -121,7 +103,6 @@ export async function GET(request: NextRequest) {
       {
         status: 200,
         headers: {
-          // Cache for 5 min on Vercel CDN
           "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
         },
       },
